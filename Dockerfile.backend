@@ -15,7 +15,7 @@ RUN apt-get update \
 COPY requirements.txt ./
 RUN pip install --upgrade pip \
     && pip install --index-url https://download.pytorch.org/whl/cpu --no-deps "torch>=2.2.0" \
-    && pip install -r requirements.txt psycopg2-binary \
+    && pip install -r requirements.txt psycopg2-binary "psycopg[binary]" \
     && python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available()); assert not torch.cuda.is_available()"
 
 # Copy application source, migrations, and trained model artifacts
