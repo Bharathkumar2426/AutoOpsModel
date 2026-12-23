@@ -3,6 +3,8 @@
 AutoOps AI - Phase 11: Evaluation, Optimization & Hardening (Subphase 11.1)
 """
 
+import os
+from pathlib import Path
 from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
@@ -25,13 +27,15 @@ from evaluation import (
     list_agent_datasets,
     list_datasets,
 )
+from llm.providers.manager import create_default_provider_manager
 from rag.retrieval.models import RetrievalStrategy
 
+from ...config import BackendSettings
 from ...db.exceptions import EntityNotFoundError
 from ...db.models import User
 from ...db.repositories import AuditRepository, EvaluationRunRepository
 from ...db.services.auth_service import AuthorizationService
-from ...dependencies import get_db
+from ...dependencies import get_app_settings, get_db
 from ...schemas.workflow import (
     AgentEvaluationDatasetSummaryResponse,
     AgentEvaluationRunCreateRequest,
@@ -44,6 +48,23 @@ from ...security.exceptions import AuthorizationError
 from ...security.rbac import Permission
 
 router = APIRouter()
+
+
+def _init_live_provider_manager(execution_mode: str, settings: BackendSettings):
+    if execution_mode != "live_provider" or settings.environment == "testing":
+        return None
+    env_file = Path(".env")
+    if env_file.is_file():
+        for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            k = k.strip()
+            v = v.strip().strip('"').strip("'")
+            if k in {"GEMINI_API_KEY", "OPENAI_API_KEY", "ANTHROPIC_API_KEY", "AUTOOPS_LLM_PROVIDER", "AUTOOPS_LLM_MODEL"} and v and not os.environ.get(k):
+                os.environ[k] = v
+    return create_default_provider_manager()
 
 
 @router.get(
@@ -80,6 +101,7 @@ def run_project_evaluation(
     current_user: User = Depends(get_current_user),
     authz: AuthorizationService = Depends(get_authorization_service),
     db: Session = Depends(get_db),
+    settings: BackendSettings = Depends(get_app_settings),
 ) -> EvaluationRunResponse:
     try:
         authz.verify_project_access(current_user, project_id, Permission.AGENT_RUN_EXECUTE)
@@ -96,19 +118,25 @@ def run_project_evaluation(
         )
 
     thresholds = EvaluationThresholds(**(payload.thresholds or {})) if payload.thresholds else EvaluationThresholds()
+    provider_mgr = _init_live_provider_manager(payload.execution_mode, settings)
+    effective_provider = (
+        settings.default_llm_provider
+        if (payload.execution_mode == "live_provider" and payload.provider == "mock")
+        else payload.provider
+    )
     cfg = EvaluationConfig(
         dataset_id=payload.dataset_id,
         strategy=RetrievalStrategy(payload.strategy),
         top_k=payload.top_k,
         execution_mode=ExecutionMode(payload.execution_mode),
-        provider=payload.provider,
+        provider=effective_provider,
         model=payload.model,
         thresholds=thresholds,
     )
 
     engine = EvaluationEngine()
     try:
-        report = engine.run_evaluation(dataset=dataset, config=cfg)
+        report = engine.run_evaluation(dataset=dataset, config=cfg, provider_manager=provider_mgr)
     except EvaluationProviderError as exc:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
@@ -275,6 +303,7 @@ def run_project_agent_evaluation(
     current_user: User = Depends(get_current_user),
     authz: AuthorizationService = Depends(get_authorization_service),
     db: Session = Depends(get_db),
+    settings: BackendSettings = Depends(get_app_settings),
 ) -> EvaluationRunResponse:
     try:
         authz.verify_project_access(current_user, project_id, Permission.AGENT_RUN_EXECUTE)
@@ -293,10 +322,16 @@ def run_project_agent_evaluation(
         if payload.thresholds
         else AgentEvaluationThresholds()
     )
+    provider_mgr = _init_live_provider_manager(payload.execution_mode, settings)
+    effective_provider_name = (
+        settings.default_llm_provider
+        if (payload.execution_mode == "live_provider" and not payload.provider_name)
+        else payload.provider_name
+    )
     cfg = AgentEvaluationConfig(
         dataset_id=payload.dataset_id,
         execution_mode=ExecutionMode(payload.execution_mode),
-        provider_name=payload.provider_name,
+        provider_name=effective_provider_name,
         model_name=payload.model_name,
         max_tool_executions_per_run=payload.max_tool_executions_per_run,
         max_retries=payload.max_retries,

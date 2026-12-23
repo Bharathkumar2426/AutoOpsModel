@@ -12,6 +12,7 @@ import { parseInvestigationReport } from '@/features/investigations/reportParser
 import { RootCauseAnalysisPanel } from '@/features/investigations/RootCauseAnalysisPanel';
 import { StatusBadge } from '@/features/tasks/TaskStatusBadge';
 import { normalizeApiError } from '@/services/apiClient';
+import { formatLocalDateTime } from '@/utils/date';
 import { reportService } from '@/services/reportService';
 import { taskService } from '@/services/taskService';
 
@@ -136,13 +137,13 @@ export function InvestigationDetailPage() {
           <div>
             <p className="text-foreground-muted">Started At</p>
             <p className="mt-1 font-mono text-foreground">
-              {run.started_at ? new Date(run.started_at).toLocaleString() : 'Pending'}
+              {run.started_at ? formatLocalDateTime(run.started_at) : 'Pending'}
             </p>
           </div>
           <div>
             <p className="text-foreground-muted">Completed At</p>
             <p className="mt-1 font-mono text-foreground">
-              {run.completed_at ? new Date(run.completed_at).toLocaleString() : 'In progress'}
+              {run.completed_at ? formatLocalDateTime(run.completed_at) : 'In progress'}
             </p>
           </div>
           <div>

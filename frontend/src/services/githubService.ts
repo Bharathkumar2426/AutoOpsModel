@@ -16,10 +16,14 @@ export const githubService = {
     accessToken: string,
     authType: 'fine_grained_pat' | 'pat' | 'oauth' = 'fine_grained_pat',
   ): Promise<GitHubConnectionStatusResponse> {
-    const res = await apiClient.post<GitHubConnectionStatusResponse>('/api/v1/github/connect', {
-      access_token: accessToken,
-      auth_type: authType,
-    });
+    const res = await apiClient.post<GitHubConnectionStatusResponse>(
+      '/api/v1/github/connect',
+      {
+        access_token: accessToken,
+        auth_type: authType,
+      },
+      { timeout: 30000 },
+    );
     return res.data;
   },
 
@@ -37,6 +41,7 @@ export const githubService = {
   }): Promise<GitHubAccessibleRepo[]> {
     const res = await apiClient.get<GitHubAccessibleRepo[]>('/api/v1/github/repositories', {
       params,
+      timeout: 30000,
     });
     return res.data;
   },
@@ -75,6 +80,7 @@ export const githubService = {
     const res = await apiClient.post<ConnectedRepositoryResponse>(
       `/api/v1/projects/${projectId}/repositories/${repositoryId}/ingest`,
       options ?? {},
+      { timeout: 60000 },
     );
     return res.data;
   },

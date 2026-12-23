@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { StatusBadge } from '@/features/tasks/TaskStatusBadge';
 import { normalizeApiError } from '@/services/apiClient';
+import { formatLocalDateTime } from '@/utils/date';
 import { projectService } from '@/services/projectService';
 import { taskService } from '@/services/taskService';
 import type { AgentRunResponse, ProjectResponse, TaskResponse } from '@/types/workflow';
@@ -219,7 +220,7 @@ export function InvestigationsPage() {
                   <StatusBadge status={run.execution_status} />
                 </TableCell>
                 <TableCell className="text-xs text-foreground-muted">
-                  {new Date(run.created_at).toLocaleString()}
+                  {formatLocalDateTime(run.created_at)}
                 </TableCell>
                 <TableCell className="text-right">
                   <Link to={`/investigations/${run.id}`}>

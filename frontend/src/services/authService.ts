@@ -34,4 +34,24 @@ export const authService = {
     const res = await apiClient.get<UserResponse>('/api/v1/auth/me');
     return res.data;
   },
+
+  async forgotPassword(email: string): Promise<{ sent: boolean; sender: string; message: string }> {
+    const res = await apiClient.post<{ sent: boolean; sender: string; message: string }>(
+      '/api/v1/auth/forgot-password',
+      { email },
+    );
+    return res.data;
+  },
+
+  async resetPassword(payload: {
+    email: string;
+    code: string;
+    new_password: string;
+  }): Promise<{ reset: boolean; message: string }> {
+    const res = await apiClient.post<{ reset: boolean; message: string }>(
+      '/api/v1/auth/reset-password',
+      payload,
+    );
+    return res.data;
+  },
 };

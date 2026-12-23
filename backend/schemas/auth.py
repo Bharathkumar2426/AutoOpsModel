@@ -18,6 +18,19 @@ class RegisterRequest(BaseModel):
     email: str = Field(..., min_length=3, max_length=255, description="User email address")
     display_name: str = Field(..., min_length=1, max_length=255, description="Display name")
     password: str = Field(..., min_length=1, max_length=128, description="Account password")
+    mobile_number: Optional[str] = Field(default=None, max_length=32, description="Optional mobile number")
+
+
+class ForgotPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(..., min_length=3, max_length=255)
+
+
+class ResetPasswordRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    email: str = Field(..., min_length=3, max_length=255)
+    code: str = Field(..., min_length=4, max_length=12)
+    new_password: str = Field(..., min_length=1, max_length=128)
 
 
 class LoginRequest(BaseModel):

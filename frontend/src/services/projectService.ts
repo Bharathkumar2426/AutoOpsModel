@@ -29,6 +29,13 @@ export const projectService = {
     return res.data;
   },
 
+  async deleteProject(projectId: string): Promise<{ deleted: boolean; project_id: string }> {
+    const res = await apiClient.delete<{ deleted: boolean; project_id: string }>(
+      `/api/v1/projects/${projectId}`,
+    );
+    return res.data;
+  },
+
   async listWorkspaces(
     projectId: string,
     params?: { limit?: number; offset?: number },

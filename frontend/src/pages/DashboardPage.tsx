@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { DashboardCharts } from '@/features/dashboard/DashboardCharts';
+import { AutopilotLaunchCard } from '@/features/projects/AutopilotLaunchCard';
 import { ProjectFormDialog } from '@/features/projects/ProjectFormDialog';
 import { TaskFormDialog } from '@/features/tasks/TaskFormDialog';
 import { PriorityBadge, StatusBadge } from '@/features/tasks/TaskStatusBadge';
@@ -155,6 +156,9 @@ export function DashboardPage() {
 
   return (
     <div className="space-y-6">
+      {/* One-Click AutoOps AI Autopilot */}
+      <AutopilotLaunchCard />
+
       {/* Quick Actions Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>

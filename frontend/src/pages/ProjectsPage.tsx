@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ExternalLink, FolderGit2, Pencil, Plus, Search } from 'lucide-react';
+import { AlertCircle, ExternalLink, FolderGit2, Pencil, Plus, Search, Trash2 } from 'lucide-react';
 import { LoadingSpinner } from '@/components/LoadingSpinner';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
@@ -15,15 +15,26 @@ import type { ProjectResponse } from '@/types/workflow';
 const PAGE_SIZE = 12;
 
 export function ProjectsPage() {
+  const queryClient = useQueryClient();
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [page, setPage] = useState(0);
   const [createOpen, setCreateOpen] = useState(false);
   const [editingProject, setEditingProject] = useState<ProjectResponse | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const projectsQuery = useQuery({
     queryKey: ['projects', page],
     queryFn: () => projectService.listProjects({ limit: PAGE_SIZE, offset: page * PAGE_SIZE }),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (projectId: string) => projectService.deleteProject(projectId),
+    onSuccess: () => {
+      setConfirmDeleteId(null);
+      void queryClient.invalidateQueries({ queryKey: ['projects'] });
+      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+    },
   });
 
   const filtered = useMemo(() => {
@@ -128,6 +139,25 @@ export function ProjectsPage() {
                   >
                     <Pencil className="h-3.5 w-3.5" />
                   </Button>
+                  {confirmDeleteId === project.id ? (
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(project.id)}
+                    >
+                      {deleteMutation.isPending ? 'Deleting...' : 'Confirm'}
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Delete ${project.name}`}
+                      onClick={() => setConfirmDeleteId(project.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-danger" />
+                    </Button>
+                  )}
                   <Link to={`/projects/${project.id}`}>
                     <Button variant="secondary" size="sm">
                       <span>Open</span>

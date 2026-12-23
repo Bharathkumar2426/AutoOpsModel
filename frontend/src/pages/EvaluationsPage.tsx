@@ -303,8 +303,8 @@ export function EvaluationsPage() {
                     className="w-full rounded-md border border-slate-300 bg-white px-2 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
                   >
                     <option value="hybrid">Hybrid</option>
-                    <option value="dense">Dense</option>
-                    <option value="bm25">BM25</option>
+                    <option value="semantic">Dense (Semantic)</option>
+                    <option value="keyword">BM25 (Keyword)</option>
                   </select>
                   <input
                     type="number"

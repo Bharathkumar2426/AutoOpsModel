@@ -16,15 +16,23 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/Input';
 import { normalizeApiError } from '@/services/apiClient';
 import { logPerfService } from '@/services/logPerfService';
+import { websiteService } from '@/services/websiteService';
 
 export function LogPerfPanel({ projectId }: { projectId: string }) {
   const queryClient = useQueryClient();
   const [logInput, setLogInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [severityFilter, setSeverityFilter] = useState('');
+  const [selectedWebsiteId, setSelectedWebsiteId] = useState('');
   const [reqCount, setReqCount] = useState(10);
   const [concurrency, setConcurrency] = useState(2);
   const [panelError, setPanelError] = useState<string | null>(null);
+
+  const websitesQuery = useQuery({
+    queryKey: ['websites', projectId],
+    enabled: Boolean(projectId),
+    queryFn: () => websiteService.listProjectWebsites(projectId),
+  });
 
   const logsQuery = useQuery({
     queryKey: ['logs', projectId, severityFilter, searchQuery],
@@ -78,12 +86,15 @@ export function LogPerfPanel({ projectId }: { projectId: string }) {
   });
 
   const startPerfMutation = useMutation({
-    mutationFn: () =>
-      logPerfService.startPerformanceTest(projectId, {
-        target_type: 'internal_health',
+    mutationFn: () => {
+      const targetSiteId = selectedWebsiteId || websitesQuery.data?.[0]?.id;
+      return logPerfService.startPerformanceTest(projectId, {
+        target_type: targetSiteId ? 'registered_website' : 'internal_health',
+        website_id: targetSiteId || undefined,
         total_requests: reqCount,
         concurrency,
-      }),
+      });
+    },
     onSuccess: () => {
       setPanelError(null);
       queryClient.invalidateQueries({ queryKey: ['perf-tests', projectId] });
@@ -271,24 +282,43 @@ export function LogPerfPanel({ projectId }: { projectId: string }) {
               Performance Analysis &amp; Bounded Load Testing
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <Input
-                type="number"
-                min={1}
-                max={50}
-                value={reqCount}
-                onChange={(e) => setReqCount(Number(e.target.value) || 10)}
-                aria-label="Performance Test Requests"
-                className="h-8 w-20 text-xs"
-              />
-              <Input
-                type="number"
-                min={1}
-                max={5}
-                value={concurrency}
-                onChange={(e) => setConcurrency(Number(e.target.value) || 2)}
-                aria-label="Performance Test Concurrency"
-                className="h-8 w-16 text-xs"
-              />
+              <select
+                value={selectedWebsiteId || websitesQuery.data?.[0]?.id || ''}
+                onChange={(e) => setSelectedWebsiteId(e.target.value)}
+                aria-label="Performance Test Target"
+                className="h-8 rounded-md border border-border bg-background px-2 text-xs"
+              >
+                {(websitesQuery.data ?? []).map((site) => (
+                  <option key={site.id} value={site.id}>
+                    {site.normalized_url}
+                  </option>
+                ))}
+                <option value="">Internal Health Endpoint</option>
+              </select>
+              <label className="flex items-center gap-1 text-[11px] text-foreground-muted">
+                <span>Requests:</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={200}
+                  value={reqCount}
+                  onChange={(e) => setReqCount(Math.min(200, Math.max(1, Number(e.target.value) || 10)))}
+                  aria-label="Performance Test Requests"
+                  className="h-8 w-16 text-xs"
+                />
+              </label>
+              <label className="flex items-center gap-1 text-[11px] text-foreground-muted">
+                <span>Concurrency:</span>
+                <Input
+                  type="number"
+                  min={1}
+                  max={5}
+                  value={concurrency}
+                  onChange={(e) => setConcurrency(Number(e.target.value) || 2)}
+                  aria-label="Performance Test Concurrency"
+                  className="h-8 w-14 text-xs"
+                />
+              </label>
               <Button
                 size="sm"
                 variant="secondary"
@@ -327,26 +357,44 @@ export function LogPerfPanel({ projectId }: { projectId: string }) {
           ) : null}
 
           {perfTests.length > 0 ? (
-            <div className="space-y-2">
-              <div className="h-36 w-full">
+            <div className="space-y-3">
+              <div className="h-44 w-full">
                 <ResponsiveContainer width="100%" height="100%">
                   <BarChart
                     data={perfTests
                       .slice(0, 6)
                       .reverse()
-                      .map((t) => ({
-                        name: t.id.slice(0, 6),
+                      .map((t, idx) => ({
+                        name: `Run ${idx + 1}`,
+                        avg: t.avg_latency_ms,
+                        p50: t.p50_latency_ms,
                         p95: t.p95_latency_ms,
-                        rps: t.throughput_rps,
+                        p99: t.p99_latency_ms,
                       }))}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.15)" />
                     <XAxis dataKey="name" tick={{ fontSize: 11 }} />
                     <YAxis tick={{ fontSize: 11 }} />
                     <Tooltip />
-                    <Bar dataKey="p95" name="P95 Latency (ms)" fill="#38bdf8" />
+                    <Bar dataKey="avg" name="Avg (ms)" fill="#34d399" />
+                    <Bar dataKey="p50" name="P50 (ms)" fill="#60a5fa" />
+                    <Bar dataKey="p95" name="P95 (ms)" fill="#f59e0b" />
+                    <Bar dataKey="p99" name="P99 (ms)" fill="#f43f5e" />
                   </BarChart>
                 </ResponsiveContainer>
+              </div>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {perfTests.slice(0, 4).map((t) => (
+                  <div key={t.id} className="rounded border border-border/50 bg-background/50 p-2 text-[11px]">
+                    <div className="flex items-center justify-between font-medium">
+                      <span className="truncate font-mono">{t.target_url}</span>
+                      <Badge variant={t.error_rate === 0 ? 'success' : 'warning'}>{t.status}</Badge>
+                    </div>
+                    <div className="mt-1 text-foreground-muted">
+                      Avg: {t.avg_latency_ms}ms · P95: {t.p95_latency_ms}ms · {t.throughput_rps} RPS · Err: {(t.error_rate * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                ))}
               </div>
             </div>
           ) : (

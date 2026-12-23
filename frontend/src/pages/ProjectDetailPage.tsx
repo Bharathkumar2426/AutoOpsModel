@@ -7,12 +7,17 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/Card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { ProjectFormDialog } from '@/features/projects/ProjectFormDialog';
+import { AutopilotLaunchCard } from '@/features/projects/AutopilotLaunchCard';
 import { AutonomousRCAPanel } from '@/features/projects/AutonomousRCAPanel';
 import { GitHubRepositoriesPanel } from '@/features/projects/GitHubRepositoriesPanel';
 import { RemediationPanel } from '@/features/projects/RemediationPanel';
 import { LogPerfPanel } from '@/features/projects/LogPerfPanel';
 import { MonitoringPanel } from '@/features/projects/MonitoringPanel';
+import { ProjectArchitectureTree } from '@/features/projects/ProjectArchitectureTree';
+import { ProjectCopilotPanel } from '@/features/projects/ProjectCopilotPanel';
 import { ProjectIngestionPanel } from '@/features/projects/ProjectIngestionPanel';
+import { SecurityThreatsPanel } from '@/features/projects/SecurityThreatsPanel';
+import { UnifiedReportPanel } from '@/features/projects/UnifiedReportPanel';
 import { WebsitesPanel } from '@/features/projects/WebsitesPanel';
 import { WorkspaceFormDialog } from '@/features/projects/WorkspaceFormDialog';
 import { TaskFormDialog } from '@/features/tasks/TaskFormDialog';
@@ -27,7 +32,8 @@ export function ProjectDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
   const [taskOpen, setTaskOpen] = useState(false);
-  const [runNotice, setRunNotice] = useState<string | null>(null);
+  const [runNotice, setRunNotice] = useState<{ message: string; runId?: string } | null>(null);
+  const [activeTab, setActiveTab] = useState<'overview' | 'security_perf' | 'ai_fixes' | 'copilot_report'>('overview');
 
   const projectQuery = useQuery({
     queryKey: ['projects', projectId],
@@ -45,16 +51,22 @@ export function ProjectDetailPage() {
     queryKey: ['tasks', projectId],
     enabled: Boolean(projectId),
     queryFn: () => taskService.listProjectTasks(projectId),
+    refetchInterval: (q) => {
+      const list = q.state.data ?? [];
+      return list.some((t) => t.status === 'in_progress' || t.status === 'pending') ? 2500 : false;
+    },
   });
 
   const investigateMutation = useMutation({
     mutationFn: (taskId: string) => taskService.investigateTask(taskId),
     onSuccess: (run) => {
-      setRunNotice(`Investigation queued (Run ID: ${run.id}).`);
+      setRunNotice({ message: `Investigation started (Run ${run.id.slice(0, 8)}).`, runId: run.id });
       void queryClient.invalidateQueries({ queryKey: ['tasks', projectId] });
+      void queryClient.invalidateQueries({ queryKey: ['reports', projectId] });
+      void queryClient.invalidateQueries({ queryKey: ['architecture-tree', projectId] });
     },
     onError: (err) => {
-      setRunNotice(`Failed to trigger investigation: ${normalizeApiError(err).message}`);
+      setRunNotice({ message: `Failed to trigger investigation: ${normalizeApiError(err).message}` });
     },
   });
 
@@ -112,11 +124,55 @@ export function ProjectDetailPage() {
       </div>
 
       {runNotice && (
-        <div role="status" className="rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-xs">
-          {runNotice}
+        <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-primary/40 bg-primary/10 px-4 py-2 text-xs">
+          <span>{runNotice.message}</span>
+          {runNotice.runId ? (
+            <Link to={`/investigations/${runNotice.runId}`} className="font-semibold text-primary underline">
+              View Live Investigation →
+            </Link>
+          ) : null}
         </div>
       )}
 
+      {/* One-Click Autopilot Bar */}
+      <AutopilotLaunchCard projectId={project.id} compact />
+
+      {/* Unified Command Center Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-border pb-2">
+        {[
+          { id: 'overview', label: 'Connected Tree & Overview' },
+          { id: 'security_perf', label: 'Security, Monitoring & Perf' },
+          { id: 'ai_fixes', label: 'AI RCA & Code Fixes' },
+          { id: 'copilot_report', label: 'RAG Copilot & Unified Report' },
+        ].map((tab) => (
+          <Button
+            key={tab.id}
+            size="sm"
+            variant={activeTab === tab.id ? 'primary' : 'ghost'}
+            onClick={() => setActiveTab(tab.id as typeof activeTab)}
+          >
+            {tab.label}
+          </Button>
+        ))}
+      </div>
+
+      {activeTab === 'overview' && (
+        <ProjectArchitectureTree projectId={project.id} />
+      )}
+
+      {activeTab === 'security_perf' && (
+        <SecurityThreatsPanel projectId={project.id} />
+      )}
+
+      {activeTab === 'copilot_report' && (
+        <>
+          <ProjectCopilotPanel projectId={project.id} />
+          <UnifiedReportPanel projectId={project.id} />
+        </>
+      )}
+
+      {activeTab === 'overview' && (
+        <>
       {/* Workspaces */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-2">
@@ -226,24 +282,35 @@ export function ProjectDetailPage() {
 
       {/* Website URL Analysis & Application Discovery (Phase 13.2) */}
       <WebsitesPanel projectId={project.id} />
+        </>
+      )}
 
+      {(activeTab === 'security_perf') && (
+        <>
       {/* Continuous Monitoring & Observability (Phase 13.3) */}
       <MonitoringPanel projectId={project.id} />
 
       {/* Log Intelligence & Performance Testing (Phase 13.4) */}
       <LogPerfPanel projectId={project.id} />
+        </>
+      )}
 
+      {(activeTab === 'ai_fixes') && (
+        <>
       {/* Autonomous Root-Cause Analysis (Phase 13.5) */}
       <AutonomousRCAPanel projectId={project.id} />
 
       {/* Autonomous Code Remediation & Self-Healing (Phase 13.6) */}
       <RemediationPanel projectId={project.id} />
+        </>
+      )}
 
-      {/* Project Ingestion Foundation */}
+      {(activeTab === 'overview') && (
       <ProjectIngestionPanel
         projectId={project.id}
         hasConfiguredWorkspace={hasConfiguredWorkspace}
       />
+      )}
 
       <ProjectFormDialog open={editOpen} onClose={() => setEditOpen(false)} project={project} />
       <WorkspaceFormDialog open={wsOpen} onClose={() => setWsOpen(false)} projectId={project.id} />

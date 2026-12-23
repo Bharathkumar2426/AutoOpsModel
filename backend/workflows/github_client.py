@@ -83,18 +83,19 @@ class GitHubClient:
     def _request_json(
         self,
         path: str,
-        token: str,
+        token: Optional[str] = None,
         params: Optional[Dict[str, Any]] = None,
     ) -> Tuple[Any, Dict[str, str]]:
         url = f"{self.base_url}{path}"
         if params:
             url = f"{url}?{urlencode(params)}"
         headers = {
-            "Authorization": f"Bearer {token}",
             "Accept": "application/vnd.github+json",
             "X-GitHub-Api-Version": "2022-11-28",
             "User-Agent": "AutoOps-AI-Platform/1.0",
         }
+        if token and token.strip():
+            headers["Authorization"] = f"Bearer {token.strip()}"
         status_code, resp_headers, raw_body = self._transport("GET", url, headers, self.timeout_seconds)
 
         if status_code == 401:
@@ -178,7 +179,7 @@ class GitHubClient:
             })
         return results
 
-    def get_repository(self, token: str, owner: str, repo: str) -> Dict[str, Any]:
+    def get_repository(self, token: Optional[str], owner: str, repo: str) -> Dict[str, Any]:
         safe_owner = quote(owner, safe="")
         safe_repo = quote(repo, safe="")
         r, _ = self._request_json(f"/repos/{safe_owner}/{safe_repo}", token)
@@ -198,7 +199,7 @@ class GitHubClient:
 
     def list_branches(
         self,
-        token: str,
+        token: Optional[str],
         owner: str,
         repo: str,
         page: int = 1,
@@ -224,7 +225,7 @@ class GitHubClient:
 
     def get_branch_tree(
         self,
-        token: str,
+        token: Optional[str],
         owner: str,
         repo: str,
         branch: str,
@@ -250,7 +251,7 @@ class GitHubClient:
         truncated = bool(tree_data.get("truncated", False)) if isinstance(tree_data, dict) else False
         return commit_sha, list(entries or []), truncated
 
-    def get_blob_text(self, token: str, owner: str, repo: str, blob_sha: str) -> Optional[str]:
+    def get_blob_text(self, token: Optional[str], owner: str, repo: str, blob_sha: str) -> Optional[str]:
         """Fetches a Git blob and decodes UTF-8 text; returns None for binary files."""
         safe_owner = quote(owner, safe="")
         safe_repo = quote(repo, safe="")

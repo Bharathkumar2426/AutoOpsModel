@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { normalizeApiError } from '@/services/apiClient';
 import { websiteService } from '@/services/websiteService';
+import { formatLocalDateTime } from '@/utils/date';
 import type { ProjectWebsiteResponse } from '@/types/website';
 
 function statusBadge(status: ProjectWebsiteResponse['analysis_status']) {
@@ -273,18 +274,35 @@ export function WebsitesPanel({ projectId }: { projectId: string }) {
               </div>
               {activeWebsite.last_analyzed_at ? (
                 <span className="text-xs text-muted">
-                  Last analyzed: {new Date(activeWebsite.last_analyzed_at).toLocaleString()}
+                  Last analyzed: {formatLocalDateTime(activeWebsite.last_analyzed_at)}
                 </span>
               ) : null}
             </div>
 
-            {latestAnalysis?.warnings && latestAnalysis.warnings.length > 0 ? (
-              <div className="space-y-1 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-300">
-                <div className="flex items-center gap-1.5 font-medium">
-                  <AlertTriangle className="h-3.5 w-3.5" />
-                  Discovery Warnings ({latestAnalysis.warnings.length})
+            <div className="grid gap-2 sm:grid-cols-3 text-xs">
+              <div className="rounded border border-border/60 bg-background/60 p-2.5">
+                <div className="text-muted">Pages Discovered</div>
+                <div className="mt-0.5 text-base font-bold">{pages.length || activeWebsite.discovered_pages_count}</div>
+              </div>
+              <div className="rounded border border-border/60 bg-background/60 p-2.5">
+                <div className="text-muted">RAG Chunks Indexed</div>
+                <div className="mt-0.5 text-base font-bold">{activeWebsite.indexed_chunks_count}</div>
+              </div>
+              <div className="rounded border border-border/60 bg-background/60 p-2.5">
+                <div className="text-muted">Detected Stack</div>
+                <div className="mt-0.5 font-semibold">
+                  {(activeWebsite.website_metadata?.technologies ?? []).map((t) => t.name).join(', ') || 'Standard HTML/Web'}
                 </div>
-                <ul className="list-disc space-y-0.5 pl-4">
+              </div>
+            </div>
+
+            {latestAnalysis?.warnings && latestAnalysis.warnings.length > 0 ? (
+              <div className="space-y-1.5 rounded-md border border-sky-500/30 bg-sky-500/5 p-3 text-xs">
+                <div className="flex items-center gap-1.5 font-semibold text-sky-400">
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Crawl &amp; SPA Diagnostic Notes ({latestAnalysis.warnings.length})
+                </div>
+                <ul className="list-disc space-y-0.5 pl-4 text-foreground-muted">
                   {latestAnalysis.warnings.slice(0, 5).map((w, idx) => (
                     <li key={idx}>{w}</li>
                   ))}

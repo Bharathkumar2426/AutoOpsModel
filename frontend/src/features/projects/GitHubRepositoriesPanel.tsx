@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/Input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/Table';
 import { normalizeApiError } from '@/services/apiClient';
 import { githubService } from '@/services/githubService';
+import { formatLocalDateTime } from '@/utils/date';
 import type { ConnectedRepositoryResponse, GitHubAccessibleRepo } from '@/types/github';
 
 function ingestionBadge(status: ConnectedRepositoryResponse['ingestion_status']) {
@@ -296,7 +297,7 @@ export function GitHubRepositoriesPanel({ projectId }: { projectId: string }) {
                       </div>
                       {repo.last_indexed_at && (
                         <div className="text-[11px] text-foreground-muted">
-                          {new Date(repo.last_indexed_at).toLocaleString()}
+                          {formatLocalDateTime(repo.last_indexed_at)}
                         </div>
                       )}
                     </TableCell>
@@ -322,6 +323,18 @@ export function GitHubRepositoriesPanel({ projectId }: { projectId: string }) {
                 ))}
               </TableBody>
             </Table>
+          )}
+          {projectRepos.some((r) => r.indexed_files_count > 0 || r.indexed_chunks_count > 0) && (
+            <div className="mt-3 rounded-md border border-emerald-500/30 bg-emerald-500/5 p-3 text-xs">
+              <div className="font-semibold text-emerald-400">
+                Indexed Repository Active in AutoOps RAG &amp; AI Pipeline
+              </div>
+              <div className="mt-1 text-foreground-muted">
+                These indexed code chunks are automatically used by: (1) <strong>RAG Copilot</strong> to
+                answer code questions, (2) <strong>Connected Project Tree</strong>, (3) <strong>AI RCA Investigations</strong>,
+                and (4) <strong>AI Code Remediation</strong>.
+              </div>
+            </div>
           )}
         </div>
       </CardContent>

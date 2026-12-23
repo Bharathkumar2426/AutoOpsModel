@@ -207,7 +207,7 @@ class BackendSettings(BaseModel):
         description="Maximum concurrent outbound requests per website analysis",
     )
     website_max_redirects: int = Field(
-        default=5,
+        default=10,
         ge=0,
         le=10,
         description="Maximum HTTP redirects followed per URL (each hop re-validated for SSRF)",
@@ -295,7 +295,7 @@ class BackendSettings(BaseModel):
         description="Multiplier over baseline error rate to flag a log error spike anomaly",
     )
     perf_test_max_requests: int = Field(
-        default=50,
+        default=200,
         ge=1,
         le=200,
         description="Hard upper bound on requests per authorized performance test run",
@@ -501,7 +501,7 @@ class BackendSettings(BaseModel):
         website_timeout = float(env_map.get("AUTOOPS_WEBSITE_REQUEST_TIMEOUT_SECONDS") or 10.0)
         website_max_bytes = int(env_map.get("AUTOOPS_WEBSITE_MAX_RESPONSE_BYTES") or (2 * 1024 * 1024))
         website_max_conc = int(env_map.get("AUTOOPS_WEBSITE_MAX_CONCURRENT_REQUESTS") or 3)
-        website_max_redirects = int(env_map.get("AUTOOPS_WEBSITE_MAX_REDIRECTS") or 5)
+        website_max_redirects = int(env_map.get("AUTOOPS_WEBSITE_MAX_REDIRECTS") or 10)
         website_domain_delay = float(env_map.get("AUTOOPS_WEBSITE_DOMAIN_DELAY_SECONDS") or 0.2)
         website_max_retries = int(env_map.get("AUTOOPS_WEBSITE_MAX_RETRIES") or 1)
         website_allow_sub = (env_map.get("AUTOOPS_WEBSITE_ALLOW_SUBDOMAINS") or "true").lower() in ("true", "1", "yes")
@@ -518,7 +518,7 @@ class BackendSettings(BaseModel):
         log_max_batch = int(env_map.get("AUTOOPS_LOG_MAX_INGEST_BATCH") or 500)
         log_retention = int(env_map.get("AUTOOPS_LOG_RETENTION_PER_PROJECT") or 5000)
         log_spike_ratio = float(env_map.get("AUTOOPS_LOG_ANOMALY_SPIKE_RATIO") or 2.0)
-        perf_max_req = int(env_map.get("AUTOOPS_PERF_TEST_MAX_REQUESTS") or 50)
+        perf_max_req = int(env_map.get("AUTOOPS_PERF_TEST_MAX_REQUESTS") or 200)
         perf_max_conc = int(env_map.get("AUTOOPS_PERF_TEST_MAX_CONCURRENCY") or 5)
         perf_max_timeout = float(env_map.get("AUTOOPS_PERF_TEST_MAX_TIMEOUT_SECONDS") or 10.0)
         perf_max_dur = float(env_map.get("AUTOOPS_PERF_TEST_MAX_DURATION_SECONDS") or 30.0)

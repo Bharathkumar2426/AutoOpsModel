@@ -157,6 +157,37 @@ def update_project(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
 
 
+@router.delete(
+    "/projects/{project_id}",
+    status_code=status.HTTP_200_OK,
+    summary="Delete Project",
+)
+def delete_project(
+    project_id: str,
+    current_user: User = Depends(get_current_user),
+    authz: AuthorizationService = Depends(get_authorization_service),
+    persistence: EngineeringPersistenceService = Depends(get_persistence_service),
+    db: Session = Depends(get_db),
+) -> dict:
+    try:
+        project = authz.verify_project_access(current_user, project_id, Permission.PROJECT_MANAGE)
+        project_name = project.name
+        persistence.audits.record_event(
+            actor_reference=current_user.id,
+            action="project.deleted",
+            resource_type="project",
+            resource_id=project_id,
+            event_details={"name": project_name},
+        )
+        db.delete(project)
+        db.commit()
+        return {"deleted": True, "project_id": project_id, "name": project_name}
+    except AuthorizationError as exc:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc)) from exc
+    except EntityNotFoundError as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=str(exc)) from exc
+
+
 @router.post(
     "/projects/{project_id}/workspaces",
     response_model=WorkspaceResponse,

@@ -369,7 +369,14 @@ class GitHubRepositoryService:
             repo_obj.last_error = None
             self.session.commit()
 
-            _, token = self._require_active_token(user)
+            conn = self._get_active_connection(user)
+            token: Optional[str] = None
+            if conn and conn.encrypted_token:
+                token = decrypt_secret(conn.encrypted_token, self.settings)
+            if repo_obj.is_private and not token:
+                raise PersistenceValidationError(
+                    "No active GitHub connection found for this private repository."
+                )
             commit_sha, tree_entries, truncated = self.client.get_branch_tree(
                 token=token,
                 owner=repo_obj.owner,

@@ -1,5 +1,5 @@
 export type EvaluationExecutionMode = 'mock' | 'simulated' | 'live_provider';
-export type RagRetrievalStrategy = 'dense' | 'bm25' | 'hybrid';
+export type RagRetrievalStrategy = 'semantic' | 'keyword' | 'hybrid';
 
 export interface RagDatasetSummary {
   dataset_id: string;

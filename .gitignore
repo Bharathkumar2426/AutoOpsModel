@@ -124,3 +124,6 @@ $RECYCLE.BIN/
 !ml/models/*.joblib
 !model_integration/exported_artifacts/**
 !model_integration/manifests/*.json
+
+# AutoOps runtime workspaces & RAG indexes
+workspaces/

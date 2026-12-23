@@ -14,6 +14,7 @@ export interface RegisterRequest {
   email: string;
   display_name: string;
   password: string;
+  mobile_number?: string;
 }
 
 export interface LoginRequest {

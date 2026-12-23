@@ -7,6 +7,7 @@ from fastapi import APIRouter
 from .approvals import router as approvals_router
 from .audit import router as audit_router
 from .auth import router as auth_router
+from .autopilot import router as autopilot_router
 from .evaluations import router as evaluations_router
 from .github import router as github_router
 from .health import router as health_router
@@ -39,3 +40,4 @@ api_v1_router.include_router(websites_router, tags=["Website URL Analysis & Disc
 api_v1_router.include_router(monitoring_router, tags=["Continuous Monitoring & Observability"])
 api_v1_router.include_router(log_perf_router, tags=["Log Intelligence & Performance Testing"])
 api_v1_router.include_router(remediations_router, tags=["Autonomous Code Remediation"])
+api_v1_router.include_router(autopilot_router, tags=["Autopilot & Unified Intelligence"])
